@@ -1,111 +1,117 @@
-"use client";
-
-import { useEffect, useState, type ChangeEvent, type FC } from "react";
+import { useState } from "react";
+import { compareCurrencies, displayCode, getCurrency } from "~/lib/currencies";
 import type { Rate } from "~/lib/types";
-import { calculateExchange } from "~/lib/utils";
-import CurrencyInputSection from "./currency-converter-inputs";
+import { CurrencyFlag } from "./currency-flag";
 
 interface CurrencyConverterProps {
-  primaryBaseCurrency: Rate | null;
-  allAvailableCurrencies: Rate[];
+  initialCurrency: string;
+  rates: Rate[];
 }
 
-const CurrencyConverter: FC<CurrencyConverterProps> = ({
-  primaryBaseCurrency,
-  allAvailableCurrencies,
-}) => {
-  if (!primaryBaseCurrency) {
-    return null;
-  }
-  const [secondarySelectedCurrency, setSecondarySelectedCurrency] =
-    useState<Rate>(() => {
-      return (
-        allAvailableCurrencies.find((curr) => curr.currency.trim() === "USD") ||
-        allAvailableCurrencies[0]
-      );
-    });
-  const [primaryAmount, setPrimaryAmount] = useState<string>(() => {
-    return primaryBaseCurrency.mid_rate_zwg
-      ? parseFloat(primaryBaseCurrency.mid_rate_zwg).toFixed(2)
-      : "1.00";
+type Side = "foreign" | "zig";
+
+const fieldClass =
+  "flex items-center border bg-background focus-within:border-primary";
+const inputClass =
+  "w-full min-w-0 bg-transparent px-3 py-3 text-right text-lg font-semibold tabular-nums outline-none";
+
+export default function CurrencyConverter({
+  initialCurrency,
+  rates,
+}: CurrencyConverterProps) {
+  const [currency, setCurrency] = useState(initialCurrency);
+  // Only what was typed is stored; the other side is always derived from it.
+  const [entry, setEntry] = useState<{ side: Side; value: string }>({
+    side: "foreign",
+    value: "1",
   });
 
-  const [secondaryAmount, setSecondaryAmount] = useState<string>(() => {
-    return calculateExchange("primary", primaryAmount, {
-      primary: primaryBaseCurrency,
-      secondary: secondarySelectedCurrency,
-    });
-  });
+  const rate = rates.find((r) => r.currency === currency) ?? rates[0];
+  if (!rate) return null;
+  const zigPerUnit = Number(rate.mid_rate_zwg);
 
-  useEffect(() => {
-    setSecondaryAmount(
-      calculateExchange("primary", primaryAmount, {
-        primary: primaryBaseCurrency,
-        secondary: secondarySelectedCurrency,
-      })
-    );
-  }, [secondarySelectedCurrency]);
-
-  const handlePrimaryAmountChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
-    setPrimaryAmount(value);
-    setSecondaryAmount(
-      calculateExchange("primary", value, {
-        primary: primaryBaseCurrency,
-        secondary: secondarySelectedCurrency,
-      })
-    );
+  const valueOf = (side: Side) => {
+    if (entry.side === side) return entry.value;
+    const amount = parseFloat(entry.value);
+    if (Number.isNaN(amount) || !zigPerUnit) return "";
+    const result = side === "zig" ? amount * zigPerUnit : amount / zigPerUnit;
+    return result.toFixed(2);
   };
 
-  const handleSecondaryAmountChange = (
-    event: ChangeEvent<HTMLInputElement>
-  ) => {
-    const value = event.target.value;
-    setSecondaryAmount(value);
-    setPrimaryAmount(
-      calculateExchange("secondary", value, {
-        primary: primaryBaseCurrency,
-        secondary: secondarySelectedCurrency,
-      })
-    );
-  };
+  const sorted = [...rates].sort((a, b) =>
+    compareCurrencies(a.currency, b.currency)
+  );
 
   return (
-    <div className="flex flex-col lg:flex-row justify-between items-center lg:items-start flex-wrap max-lg:justify-center relative gap-8">
-      <div className="flex flex-col gap-5 pr-5 w-full lg:w-1/2 text-center lg:text-left max-lg:mb-8">
-        <h1 className="text-3xl font-bold text-primary">
-          Exchange Rate Calculator
-        </h1>
-        <p className="text-muted-foreground">
-          Effortlessly convert any supported currency into ZiG (Zimbabwe Gold),
-          providing you with instant access to the value of ZiG against global
-          supported currencies.
+    <section className="space-y-3 border bg-card/40 p-4">
+      <div className="space-y-1">
+        <h3 className="font-semibold text-primary">Exchange Rate Calculator</h3>
+        <p className="text-sm text-muted-foreground">
+          Convert any supported currency into ZiG (Zimbabwe Gold), or ZiG back
+          again.
         </p>
       </div>
-      <div className="flex flex-col justify-between items-start gap-5 max-w-96 w-full">
-        <CurrencyInputSection
-          inputId="zig-amount-input"
-          fixedCurrencySymbol="ZiG"
-          amount={primaryAmount}
-          onAmountChange={handlePrimaryAmountChange}
-          selectedCurrency={primaryBaseCurrency}
-          onCurrencyChange={() => {}}
-          allRates={allAvailableCurrencies}
-          inputPlaceholder="Enter ZiG amount"
-        />
 
-        <CurrencyInputSection
-          inputId="foreign-amount-input"
-          amount={secondaryAmount}
-          onAmountChange={handleSecondaryAmountChange}
-          selectedCurrency={secondarySelectedCurrency}
-          onCurrencyChange={setSecondarySelectedCurrency}
-          allRates={allAvailableCurrencies}
-          inputPlaceholder="Enter foreign currency amount"
-        />
+      <div className="space-y-1">
+        <label
+          htmlFor="foreign-amount-input"
+          className="text-xs text-muted-foreground"
+        >
+          {getCurrency(rate.currency).name}
+        </label>
+        <div className={fieldClass}>
+          <span className="flex items-center gap-2 border-r pl-3">
+            <CurrencyFlag code={rate.currency} />
+            <select
+              aria-label="Currency to convert"
+              value={rate.currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="cursor-pointer bg-transparent py-3 pr-2 font-medium outline-none"
+            >
+              {sorted.map(({ currency: code }) => (
+                <option key={code} value={code} className="bg-background">
+                  {displayCode(code)}
+                </option>
+              ))}
+            </select>
+          </span>
+          <input
+            id="foreign-amount-input"
+            inputMode="decimal"
+            value={valueOf("foreign")}
+            onChange={(e) =>
+              setEntry({ side: "foreign", value: e.target.value })
+            }
+            className={inputClass}
+          />
+        </div>
       </div>
-    </div>
-  );
-};
 
-export default CurrencyConverter;
+      <div className="space-y-1">
+        <label
+          htmlFor="zig-amount-input"
+          className="text-xs text-muted-foreground"
+        >
+          Zimbabwe Gold
+        </label>
+        <div className={fieldClass}>
+          <span className="flex items-center gap-2 border-r px-3 py-3 font-medium">
+            <CurrencyFlag code="ZWG" />
+            ZiG
+          </span>
+          <input
+            id="zig-amount-input"
+            inputMode="decimal"
+            value={valueOf("zig")}
+            onChange={(e) => setEntry({ side: "zig", value: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        1 {displayCode(rate.currency)} = {zigPerUnit.toFixed(4)} ZiG
+      </p>
+    </section>
+  );
+}

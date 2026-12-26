@@ -1,395 +1,221 @@
-import { format } from "date-fns";
-import { CalendarIcon, TrendingDown, TrendingUp, X } from "lucide-react";
-import { useQueryState } from "nuqs";
-import { cn } from "~/lib/utils";
-import { Button } from "./ui/button";
-import { Calendar } from "./ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { currencies } from "country-data";
 import {
-  TableHeader,
+  LayoutGrid,
+  List as ListIcon,
+  Table2,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import { useState } from "react";
+import { compareCurrencies, displayCode, getCurrency } from "~/lib/currencies";
+import type { Rate } from "~/lib/types";
+import { cn } from "~/lib/utils";
+import { CurrencyFlag } from "./currency-flag";
+import {
   Table,
-  TableRow,
-  TableHead,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "./ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { Badge } from "./ui/badge";
-import { currencies } from "country-data";
-import type { Rate } from "~/lib/types";
 
-interface Props {
-  data: Rate[];
-  enableDateSelection?: boolean;
-  hideHeader?: boolean;
-}
+const LAYOUTS = ["Cards", "List", "Table"] as const;
+type Layout = (typeof LAYOUTS)[number];
 
-export default function RatesDataTable({
-  data,
-  enableDateSelection = false,
-  hideHeader = false,
-}: Props) {
-  const [date, setDate] = useQueryState("date");
-  const sortedData = [...data].sort(
-    (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
+const nameOf = (rate: Rate) =>
+  currencies[rate.currency]?.name ?? getCurrency(rate.currency).name;
+const format = (value: string) => Number(value).toFixed(4);
 
-  const calculateTrend = (current: string, previous?: string) => {
-    if (!previous) return null;
-
-    const currentVal = Number.parseFloat(current);
-    const previousVal = Number.parseFloat(previous);
-    const change = currentVal - previousVal;
-    const percentageChange = (change / previousVal) * 100;
-
-    return {
-      change,
-      percentageChange,
-      isUp: change > 0,
-      isDown: change < 0,
-    };
-  };
-
-  const handleDateSelect = (selectedDate: Date | undefined) => {
-    if (selectedDate) {
-      // Adjust for timezone offset to avoid "previous day" issue when formatting
-      const offset = selectedDate.getTimezoneOffset();
-      const adjustedDate = new Date(
-        selectedDate.getTime() - offset * 60 * 1000
-      );
-      setDate(adjustedDate.toISOString().split("T")[0]);
-    } else {
-      setDate(null);
-    }
-  };
-
-  const displayDate = date
-    ? (() => {
-        const [y, m, d] = date.split("-").map(Number);
-        return new Date(y, m - 1, d);
-      })()
-    : undefined;
+function Change({ rate }: { rate: Rate }) {
+  const previous = Number(rate.previous_rate?.mid_rate_zwg);
+  if (!previous) return null;
+  const change = ((Number(rate.mid_rate_zwg) - previous) / previous) * 100;
+  if (change === 0) return null;
+  const Icon = change > 0 ? TrendingUp : TrendingDown;
 
   return (
-    <div className="space-y-6">
-      {!hideHeader && (
-        <div className="space-y-2 scroll-mt-20" id="exchange-rates">
-          <h2 className="text-3xl font-bold text-primary text-center sm:text-left">
-            {enableDateSelection
-              ? "Historical Exchange Rates"
-              : "All Exchange Rates"}
-          </h2>
-          <p className="text-base text-muted-foreground text-center sm:text-left leading-relaxed">
-            {enableDateSelection
-              ? "Browse exchange rates for specific dates using the calendar below."
-              : "Our tables are meticulously updated with the latest information posted by the Reserve Bank of Zimbabwe, ensuring you have access to reliable and up-to-date data."}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
-            {enableDateSelection && (
-              <>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant={"outline"}
-                      className={cn(
-                        "w-[240px] justify-start text-left font-normal",
-                        !date && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {displayDate ? (
-                        format(displayDate, "PPP")
-                      ) : (
-                        <span>Pick a date</span>
-                      )}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={displayDate}
-                      onSelect={handleDateSelect}
-                      initialFocus
-                      disabled={(date) =>
-                        date > new Date() || date < new Date("1900-01-01")
-                      }
-                      fromYear={2024}
-                      toYear={new Date().getFullYear()}
-                    />
-                  </PopoverContent>
-                </Popover>
-                {date && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setDate(null)}
-                    title="Clear date"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-              </>
-            )}
-
-            <Badge variant="outline" className="text-xs h-9">
-              {sortedData.length} currencies
-            </Badge>
-            <Badge variant="outline" className="text-xs h-9">
-              Last updated:{" "}
-              {sortedData[0]
-                ? new Date(sortedData[0].created_at).toLocaleDateString("en-GB")
-                : "N/A"}
-            </Badge>
-          </div>
-        </div>
+    <span
+      className={cn(
+        "flex items-center gap-1 text-xs font-medium",
+        change > 0 ? "text-red-600" : "text-green-600"
       )}
+    >
+      <Icon className="size-3" />
+      {change > 0 ? "+" : ""}
+      {change.toFixed(2)}%
+    </span>
+  );
+}
 
-      {/* Desktop Table View */}
-      <div className="hidden md:block">
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead className="font-semibold">Currency</TableHead>
-                <TableHead className="text-center font-semibold" colSpan={3}>
-                  ZiG Rates
-                </TableHead>
-                <TableHead className="text-center font-semibold" colSpan={3}>
-                  Original Rates
-                </TableHead>
-                <TableHead className="font-semibold">Date Recorded</TableHead>
-              </TableRow>
-              <TableRow className="bg-muted/25">
-                <TableHead></TableHead>
-                <TableHead className="text-sm font-medium">Mid Rate</TableHead>
-                <TableHead className="text-sm font-medium">Bid</TableHead>
-                <TableHead className="text-sm font-medium">Ask</TableHead>
-                <TableHead className="text-sm font-medium">Mid Rate</TableHead>
-                <TableHead className="text-sm font-medium">Bid</TableHead>
-                <TableHead className="text-sm font-medium">Ask</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sortedData.map((currency, index) => (
-                <TableRow
-                  key={`${currency.currency}-${currency.created_at}-desktop-${index}`}
-                  className={cn(
-                    index % 2 === 0 ? "bg-background" : "bg-muted/25"
-                  )}
-                >
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{currency.currency}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {currencies[currency.currency.toString()]?.name ??
-                          "Unknown"}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1">
-                        <span className="font-medium">
-                          {Number.parseFloat(currency.mid_rate_zwg).toFixed(4)}
-                        </span>
-                      </div>
-                      {(() => {
-                        const trend = calculateTrend(
-                          currency.mid_rate_zwg,
-                          currency.previous_rate?.mid_rate_zwg
-                        );
-                        if (!trend || (!trend.isUp && !trend.isDown))
-                          return null;
-
-                        return (
-                          <div>
-                            <span className="flex items-center gap-1">
-                              <div className={cn("p-1")}>
-                                {trend.isUp ? (
-                                  <TrendingUp className="w-3 h-3 text-red-600" />
-                                ) : (
-                                  <TrendingDown className="w-3 h-3 text-green-600" />
-                                )}
-                              </div>
-                              <span
-                                className={cn(
-                                  "text-xs font-medium",
-                                  trend.isUp ? "text-red-600" : "text-green-600"
-                                )}
-                              >
-                                {trend.isUp ? "+" : ""}
-                                {trend.percentageChange.toFixed(2)}%
-                              </span>
-                            </span>
-                            <p className="text-muted-foreground text-xs pl-3">
-                              FROM: {currency.previous_rate?.mid_rate_zwg}
-                            </p>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {Number.parseFloat(currency.bid_rate_zwg).toFixed(4)}
-                  </TableCell>
-                  <TableCell>
-                    {Number.parseFloat(currency.ask_rate_zwg).toFixed(4)}
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {Number.parseFloat(currency.mid_rate).toFixed(4)}
-                  </TableCell>
-                  <TableCell>
-                    {Number.parseFloat(currency.bid).toFixed(4)}
-                  </TableCell>
-                  <TableCell>
-                    {Number.parseFloat(currency.ask).toFixed(4)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <CalendarIcon className="size-4 text-muted-foreground" />
-                      <span className="text-sm">
-                        {new Date(currency.created_at).toLocaleDateString(
-                          "en-GB"
-                        )}
-                      </span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+function Currency({ rate }: { rate: Rate }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <CurrencyFlag code={rate.currency} />
+      <div className="min-w-0">
+        <div className="font-medium">{displayCode(rate.currency)}</div>
+        <div className="truncate text-sm text-muted-foreground">
+          {nameOf(rate)}
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Mobile Card View */}
-      <div className="md:hidden">
-        <div className="grid grid-cols-1 gap-4">
-          {sortedData.map((currency, index) => (
-            <Card
-              key={`${currency.currency}-${currency.created_at}-mobile-${index}`}
-              className="shadow-sm"
+function Cards({ rates }: { rates: Rate[] }) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+      {rates.map((rate) => (
+        <li
+          key={rate.currency}
+          className="flex min-w-0 flex-col gap-3 border bg-card/40 p-3 sm:p-4"
+        >
+          <Currency rate={rate} />
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="text-xl font-bold tabular-nums sm:text-2xl">
+              {format(rate.mid_rate_zwg)}
+            </span>
+            <Change rate={rate} />
+          </div>
+          <dl className="mt-auto space-y-0.5 border-t pt-2 text-xs tabular-nums">
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Bid</dt>
+              <dd>{format(rate.bid_rate_zwg)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Ask</dt>
+              <dd>{format(rate.ask_rate_zwg)}</dd>
+            </div>
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function List({ rates }: { rates: Rate[] }) {
+  return (
+    <ul className="grid gap-x-10 border-t md:grid-cols-2">
+      {rates.map((rate) => (
+        <li
+          key={rate.currency}
+          className="flex items-center justify-between gap-3 border-b py-3"
+        >
+          <Currency rate={rate} />
+          <div className="flex flex-col items-end tabular-nums">
+            <span className="text-lg font-semibold">
+              {format(rate.mid_rate_zwg)}
+            </span>
+            <Change rate={rate} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Rows({ rates }: { rates: Rate[] }) {
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-muted/50">
+            <TableHead className="font-semibold">Currency</TableHead>
+            <TableHead className="font-semibold">Mid Rate</TableHead>
+            <TableHead className="hidden font-semibold sm:table-cell">
+              Bid
+            </TableHead>
+            <TableHead className="hidden font-semibold sm:table-cell">
+              Ask
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rates.map((rate, index) => (
+            <TableRow
+              key={rate.currency}
+              className={index % 2 === 0 ? "bg-background" : "bg-muted/25"}
             >
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-lg font-semibold">
-                      {currency.currency}
-                    </CardTitle>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {currencies[currency.currency.toString()]?.name ??
-                        "Unknown"}
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    {new Date(currency.created_at).toLocaleDateString("en-GB")}
-                  </Badge>
+              <TableCell>
+                <Currency rate={rate} />
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
+                  <span className="font-medium">
+                    {format(rate.mid_rate_zwg)}
+                  </span>
+                  <Change rate={rate} />
                 </div>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <Tabs defaultValue="zwg" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="zwg">ZiG Rates</TabsTrigger>
-                    <TabsTrigger value="original">Original Rates</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="zwg" className="space-y-3 mt-4 p-0">
-                    <div className="grid grid-cols-3 gap-4">
-                      <div className="text-center">
-                        <div className="text-xs text-muted-foreground mb-1">
-                          Mid Rate
-                        </div>
-                        <div className="font-semibold text-sm mb-1">
-                          {Number.parseFloat(currency.mid_rate_zwg).toFixed(5)}
-                        </div>
-                        {(() => {
-                          const trend = calculateTrend(
-                            currency.mid_rate_zwg,
-                            currency.previous_rate?.mid_rate_zwg
-                          );
-                          if (!trend || (!trend.isUp && !trend.isDown))
-                            return null;
-
-                          return (
-                            <div className="flex items-center justify-center gap-1 flex-wrap">
-                              {currency.previous_rate?.mid_rate_zwg && (
-                                <span className="text-muted-foreground text-xs">
-                                  FROM:{" "}
-                                  {Number.parseFloat(
-                                    currency.previous_rate?.mid_rate_zwg
-                                  ).toFixed(4)}
-                                </span>
-                              )}
-
-                              <span
-                                className={cn(
-                                  "text-xs",
-                                  trend.isUp
-                                    ? "text-red-600"
-                                    : "text-green-600 "
-                                )}
-                              >
-                                {" "}
-                                ({trend.isUp ? "+" : ""}
-                                {trend.percentageChange.toFixed(4)}% )
-                              </span>
-                            </div>
-                          );
-                        })()}
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xs text-muted-foreground mb-1">
-                          Bid
-                        </div>
-                        <div className="text-sm">
-                          {Number.parseFloat(currency.bid_rate_zwg).toFixed(4)}
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xs text-muted-foreground mb-1">
-                          Ask
-                        </div>
-                        <div className="text-sm">
-                          {Number.parseFloat(currency.ask_rate_zwg).toFixed(4)}
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="original" className="space-y-3 mt-4">
-                    <div className="grid grid-cols-3 gap-4">
-                      <div className="text-center">
-                        <div className="text-xs text-muted-foreground mb-1">
-                          Mid Rate
-                        </div>
-                        <div className="font-semibold text-sm">
-                          {Number.parseFloat(currency.mid_rate).toFixed(4)}
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xs text-muted-foreground mb-1">
-                          Bid
-                        </div>
-                        <div className="text-sm">
-                          {Number.parseFloat(currency.bid).toFixed(4)}
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-xs text-muted-foreground mb-1">
-                          Ask
-                        </div>
-                        <div className="text-sm">
-                          {Number.parseFloat(currency.ask).toFixed(4)}
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              </CardContent>
-            </Card>
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                {format(rate.bid_rate_zwg)}
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                {format(rate.ask_rate_zwg)}
+              </TableCell>
+            </TableRow>
           ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+const VIEWS = { Cards, List, Table: Rows };
+const ICONS = { Cards: LayoutGrid, List: ListIcon, Table: Table2 };
+
+export default function RatesDataTable({ data }: { data: Rate[] }) {
+  // Temporary switch for comparing layouts.
+  const [layout, setLayout] = useState<Layout>("List");
+  const sorted = [...data].sort((a, b) =>
+    compareCurrencies(a.currency, b.currency)
+  );
+  const View = VIEWS[layout];
+
+  return (
+    <div className="space-y-5 scroll-mt-20" id="exchange-rates">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-3xl font-bold text-primary">
+            All Exchange Rates
+          </h2>
+          <p className="max-w-2xl text-muted-foreground">
+            The latest rates published by the Reserve Bank of Zimbabwe, in ZiG
+            per 1 unit of each currency.
+            {data[0] &&
+              ` Last updated ${new Date(data[0].created_at).toLocaleDateString(
+                "en-GB"
+              )}.`}
+          </p>
+        </div>
+        <div
+          className="flex gap-1 bg-muted p-1"
+          role="group"
+          aria-label="Layout"
+        >
+          {LAYOUTS.map((option) => {
+            const Icon = ICONS[option];
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={option === layout}
+                onClick={() => setLayout(option)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 border px-3 py-1.5 text-sm font-medium transition-colors",
+                  option === layout
+                    ? "border-border bg-background text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon className="size-4" aria-hidden />
+                {option}
+              </button>
+            );
+          })}
         </div>
       </div>
+      <View rates={sorted} />
     </div>
   );
 }

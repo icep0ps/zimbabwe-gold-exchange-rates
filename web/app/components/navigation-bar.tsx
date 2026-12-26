@@ -18,9 +18,6 @@ import { MenuIcon } from "lucide-react";
 const navLinks = [
   { title: "Home", href: "/" },
   { title: "History", href: "/history" },
-  { title: "Exchange Rates", href: "/#exchange-rates" },
-  { title: "API", href: "/docs" },
-  { title: "Contact", href: "/#faq-section" },
 ];
 
 const NavigationBar: React.FC = () => {

@@ -7,7 +7,7 @@ import { Calendar } from "./ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 export function DateSelector() {
-  const [date, setDate] = useQueryState("date");
+  const [date, setDate] = useQueryState("date", { shallow: false });
 
   const handleDateSelect = (selectedDate: Date | undefined) => {
     if (selectedDate) {

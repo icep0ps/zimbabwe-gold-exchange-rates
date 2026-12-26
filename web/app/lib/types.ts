@@ -37,7 +37,6 @@ interface SuccessRatesResponse {
   currencies: Currency[];
   chartRates: Rate[];
   jsonLd?: any;
-  faqJsonLd?: any;
 }
 
 interface ErrorRatesResponse {

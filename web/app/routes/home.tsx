@@ -1,9 +1,9 @@
+import { normalizeRates } from "~/lib/rates";
 import { format, subDays } from "date-fns";
 import React from "react";
 import CurrencyConverter from "~/components/currency-converter";
 import CurrencyTrendSelector from "~/components/currency-trend-selector";
 import ExchangeRateOverviewCard from "~/components/exchange-rate-overview-card";
-import FrequentlyAskedQuestions from "~/components/faq-section";
 import RatesDataTable from "~/components/rates-table";
 import { getItems } from "~/lib/fetcher";
 import { logger } from "~/lib/logger.server";
@@ -147,7 +147,20 @@ export async function loader({
       };
     }
 
-    const officialRate = (usdRateResponse as ApiSuccessResponse<Rate[]>).data[0];
+    // RBZ quotes some currencies as units per ZiG; show all as ZiG per unit.
+    const latestRates = normalizeRates(
+      (currentRatesResponse as ApiSuccessResponse<Rate[]>).data
+    );
+    const requested = (usdRateResponse as ApiSuccessResponse<Rate[]>).data[0];
+    const officialRate =
+      latestRates.find((rate) => rate.currency === requested.currency) ??
+      latestRates[0];
+    const usdHistory =
+      targetCurrency === "USD"
+        ? null
+        : await getItems<unknown, Rate[]>(
+            `${HISTORICAL_RATES_ENDPOINT}USD?${queryParams}`
+          );
 
     const jsonLd = {
       "@context": "https://schema.org",
@@ -177,53 +190,29 @@ export async function loader({
       },
     };
 
-    const faqJsonLd = {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "Where does Zimbabwe Gold Exchange Rates get its data?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "The exchange rate data is sourced directly from the Reserve Bank of Zimbabwe (RBZ). The values represent the daily average of the Bid and Ask rates published at rbz.co.zw.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How often are the ZiG exchange rates updated?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "The data is updated daily, typically around 9–10 AM CAT (Central African Time), following the Reserve Bank of Zimbabwe's daily publication.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "What currencies are supported?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "We support all currencies published by the Reserve Bank of Zimbabwe, including USD, EUR, GBP, ZAR, CAD, and more.",
-          },
-        },
-      ],
-    };
-
     if (!chartRatesResponse.success) {
-      logger.warn("Chart rates fetch failed, rendering page without chart data", {
-        message: (chartRatesResponse as ApiErrorResponse).message,
-      });
+      logger.warn(
+        "Chart rates fetch failed, rendering page without chart data",
+        {
+          message: (chartRatesResponse as ApiErrorResponse).message,
+        }
+      );
     }
 
     return {
-      rates: (currentRatesResponse as ApiSuccessResponse<Rate[]>).data,
+      rates: latestRates,
       chartRates: chartRatesResponse.success
-        ? (chartRatesResponse as ApiSuccessResponse<Rate[]>).data
+        ? normalizeRates(
+            (chartRatesResponse as ApiSuccessResponse<Rate[]>).data,
+            usdHistory?.success
+              ? (usdHistory as ApiSuccessResponse<Rate[]>).data
+              : undefined
+          )
         : [],
       officialRate: officialRate,
       currencies: (allCurrenciesResponse as ApiSuccessResponse<Currency[]>)
         .data,
       jsonLd,
-      faqJsonLd,
     };
   } catch (error) {
     console.error("Loader Error: An unexpected error occurred:", error);
@@ -250,7 +239,7 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  const { officialRate, rates, chartRates, currencies, jsonLd, faqJsonLd } = loaderData;
+  const { officialRate, rates, chartRates, currencies, jsonLd } = loaderData;
 
   return (
     <React.Fragment>
@@ -258,12 +247,6 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-      )}
-      {faqJsonLd && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
         />
       )}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-10">
@@ -274,16 +257,20 @@ export default function HomePage({ loaderData }: Route.ComponentProps) {
             allAvailableCurrencies={currencies}
           />
         </div>
-        <div className="hidden md:block col-span-1">
-          <CurrencyTrendSelector allCurrencies={currencies} />
+        <div className="col-span-1 space-y-4 md:pt-6">
+          <div className="hidden md:block">
+            <CurrencyTrendSelector allCurrencies={currencies} />
+          </div>
+          {officialRate && (
+            <CurrencyConverter
+              key={officialRate.currency}
+              initialCurrency={officialRate.currency}
+              rates={rates}
+            />
+          )}
         </div>
       </section>
-      <CurrencyConverter
-        primaryBaseCurrency={officialRate}
-        allAvailableCurrencies={rates}
-      />
-      <RatesDataTable data={rates} enableDateSelection={false} />
-      <FrequentlyAskedQuestions supportedCurrencies={currencies} />
+      <RatesDataTable data={rates} />
     </React.Fragment>
   );
 }

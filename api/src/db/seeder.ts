@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import type { SuccessExtractionResponse } from "../scripts/get-latest-rate-script.js";
 import { scriptLogger } from "../utils.js";
@@ -99,7 +99,14 @@ export async function seedRatesToDatabase(
       const [lastExistingRate] = await db
         .select()
         .from(ratesTable)
-        .where(eq(ratesTable.currency, currency))
+        // Only rows older than this batch, or the oldest new rate would link
+        // to the newest one and a single daily insert to itself.
+        .where(
+          and(
+            eq(ratesTable.currency, currency),
+            lt(ratesTable.created_at, currencyRates[0].created_at),
+          ),
+        )
         .orderBy(desc(ratesTable.created_at), desc(ratesTable.id))
         .limit(1);
 

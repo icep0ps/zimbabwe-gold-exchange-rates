@@ -1,3 +1,5 @@
+import { getCurrency } from "~/lib/currencies";
+import { CurrencyFlag } from "~/components/currency-flag";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   getCoreRowModel,
@@ -7,15 +9,13 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useState } from "react";
-import { Link } from "react-router";
 import { DataTable } from "~/components/data-table/data-table";
 import { DataTableToolbar } from "~/components/data-table/data-table-toolbar";
 import { DateSelector } from "~/components/date-selector";
-import { Button } from "~/components/ui/button";
 import type { Rate } from "~/lib/types";
 import { cn } from "~/lib/utils";
 import { currencies } from "country-data";
-import { CalendarIcon, ExternalLink, TrendingDown, TrendingUp } from "lucide-react";
+import { TrendingDown, TrendingUp } from "lucide-react";
 
 interface HistoryRatesDataTableProps {
   data: Rate[];
@@ -46,10 +46,14 @@ export function HistoryRatesDataTable({ data }: HistoryRatesDataTableProps) {
       accessorKey: "currency",
       header: "Currency",
       cell: ({ row }) => (
-        <div>
-          <div className="font-medium">{row.original.currency}</div>
-          <div className="text-sm text-muted-foreground">
-            {currencies[row.original.currency.toString()]?.name ?? "Unknown"}
+        <div className="flex items-center gap-3">
+          <CurrencyFlag code={row.original.currency} />
+          <div>
+            <div className="font-medium">{row.original.currency}</div>
+            <div className="text-sm text-muted-foreground">
+              {currencies[row.original.currency.toString()]?.name ??
+                getCurrency(row.original.currency).name}
+            </div>
           </div>
         </div>
       ),
@@ -100,9 +104,6 @@ export function HistoryRatesDataTable({ data }: HistoryRatesDataTableProps) {
                         {trend.percentageChange.toFixed(2)}%
                       </span>
                     </span>
-                    <p className="text-muted-foreground text-xs pl-3">
-                      FROM: {row.original.previous_rate?.mid_rate_zwg}
-                    </p>
                   </div>
                 )}
               </div>
@@ -125,61 +126,6 @@ export function HistoryRatesDataTable({ data }: HistoryRatesDataTableProps) {
           meta: { label: "Ask (ZiG)", variant: "number" },
         },
       ],
-    },
-    // Original Rates Group
-    {
-      id: "original_rates",
-      header: () => (
-        <div className="text-center font-semibold">Original Rates</div>
-      ),
-      columns: [
-        {
-          accessorKey: "mid_rate",
-          header: "Mid Rate",
-          cell: ({ row }) => Number.parseFloat(row.original.mid_rate).toFixed(4),
-          meta: { label: "Mid Rate (Original)", variant: "number" },
-        },
-        {
-          accessorKey: "bid",
-          header: "Bid",
-          cell: ({ row }) => Number.parseFloat(row.original.bid).toFixed(4),
-          meta: { label: "Bid (Original)", variant: "number" },
-        },
-        {
-          accessorKey: "ask",
-          header: "Ask",
-          cell: ({ row }) => Number.parseFloat(row.original.ask).toFixed(4),
-          meta: { label: "Ask (Original)", variant: "number" },
-        },
-      ],
-    },
-    {
-      accessorKey: "created_at",
-      header: "Date Recorded",
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1">
-          <CalendarIcon className="size-4 text-muted-foreground" />
-          <span className="text-sm">
-            {new Date(row.original.created_at).toLocaleDateString("en-GB")}
-          </span>
-        </div>
-      ),
-      enableSorting: true,
-      enableColumnFilter: false,
-    },
-    {
-      id: "view",
-      header: "",
-      cell: ({ row }) => (
-        <Button asChild variant="ghost" size="sm">
-          <Link to={`/rates/${row.original.created_at}`}>
-            <ExternalLink className="h-3.5 w-3.5 mr-1" />
-            View
-          </Link>
-        </Button>
-      ),
-      enableSorting: false,
-      enableHiding: false,
     },
   ];
 

@@ -1,3 +1,4 @@
+import { getCurrency } from "~/lib/currencies";
 import React, { type ChangeEvent, useEffect, useState } from "react";
 import type { Rate } from "~/lib/types";
 import { Input } from "./ui/input";
@@ -83,7 +84,7 @@ const CurrencyInputSection: React.FC<CurrencyInputSectionProps> = ({
               className="bg-background text-foreground"
               key={curr.currency}
             >
-              {curr.currency} ({currencies[curr.currency]?.name ?? "Unknown"})
+              {curr.currency} ({currencies[curr.currency]?.name ?? getCurrency(curr.currency).name})
             </option>
           ))}
         </select>

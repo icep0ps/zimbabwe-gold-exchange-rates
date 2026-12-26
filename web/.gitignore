@@ -9,3 +9,4 @@
 .env.development
 *.log
 *.logs
+.vercel

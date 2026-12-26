@@ -68,11 +68,10 @@ const websiteJsonLd = {
     },
     {
       "@type": "SiteNavigationElement",
-      name: ["Home", "Historical Rates", "API Docs"],
+      name: ["Home", "Historical Rates"],
       url: [
         "https://zimbabwegoldexchangerates.icep0ps.dev/",
         "https://zimbabwegoldexchangerates.icep0ps.dev/history",
-        "https://zimbabwegoldexchangerates.icep0ps.dev/docs",
       ],
     },
   ],

@@ -1,3 +1,5 @@
+import { CurrencyFlag } from "./currency-flag";
+import { InfoIcon } from "lucide-react";
 import { currencies } from "country-data";
 import {
   differenceInCalendarMonths,
@@ -6,7 +8,6 @@ import {
   subDays,
   subMonths,
 } from "date-fns";
-import { InfoIcon } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo } from "react";
 import type { Rate } from "~/lib/types";
@@ -78,7 +79,7 @@ export default function ExchangeRateOverviewCard({
             No Exchange Rate Data
           </CardTitle>
           <CardDescription className="text-base text-gray-600 dark:text-gray-400 text-left">
-             No official bank rate data is available for this date.
+            No official bank rate data is available for this date.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -203,7 +204,8 @@ export default function ExchangeRateOverviewCard({
         <section className="flex items-baseline gap-2 ">
           <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 dark:text-white">
             {currentRate.toFixed(4)}{" "}
-            <span className="text-lg font-medium text-gray-500 dark:text-gray-400">
+            <span className="inline-flex items-center gap-2 text-lg font-medium text-gray-500 dark:text-gray-400">
+              <CurrencyFlag code="ZWG" />
               Zimbabwe Gold (ZiG)
             </span>
           </h1>
@@ -220,13 +222,6 @@ export default function ExchangeRateOverviewCard({
         </section>
         <CardDescription className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mt-2 ">
           <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
-            <span>
-              <span className="font-bold">{officialRate.currency} Rate: </span>
-              {officialRate.mid_rate} {officialRate.currency}
-            </span>
-
-            <span className="hidden sm:inline">•</span>
-
             <span>
               <span className="font-bold">Last updated: </span>
               {rateLastUpdated}, {currentTime} GMT+2

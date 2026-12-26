@@ -1,10 +1,10 @@
+import { normalizeRates } from "~/lib/rates";
 import { format, subDays, subMonths } from "date-fns";
 import { Download } from "lucide-react";
 import React from "react";
 import { useQueryState } from "nuqs";
 import { Button } from "~/components/ui/button";
 import { HistoryRatesDataTable } from "~/components/history-rates-table";
-import { HistoryStats } from "~/components/history-stats";
 import { getItems } from "~/lib/fetcher";
 import type {
   ApiErrorResponse,
@@ -130,7 +130,8 @@ export async function loader({
             ? (chartRatesResponse as ApiSuccessResponse<Rate[]>).data
             : [],
           currencies:
-            (allCurrenciesResponse as ApiSuccessResponse<Currency[]>).data || [],
+            (allCurrenciesResponse as ApiSuccessResponse<Currency[]>).data ||
+            [],
           referenceDate: date || undefined,
         };
       }
@@ -148,7 +149,8 @@ export async function loader({
       };
     }
 
-    const officialRate = (usdRateResponse as ApiSuccessResponse<Rate[]>).data[0];
+    const officialRate = (usdRateResponse as ApiSuccessResponse<Rate[]>)
+      .data[0];
 
     const jsonLd = {
       "@context": "https://schema.org",
@@ -176,7 +178,9 @@ export async function loader({
     };
 
     return {
-      rates: (currentRatesResponse as ApiSuccessResponse<Rate[]>).data,
+      rates: normalizeRates(
+        (currentRatesResponse as ApiSuccessResponse<Rate[]>).data
+      ),
       chartRates: chartRatesResponse.success
         ? (chartRatesResponse as ApiSuccessResponse<Rate[]>).data
         : [],
@@ -298,17 +302,6 @@ export default function HistoryPage({ loaderData }: Route.ComponentProps) {
       </section>
 
       <section className="space-y-8">
-        <HistoryStats rates={rates} />
-
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">
-            Reference Date
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Select a specific date to update the analysis below.
-          </p>
-        </div>
-
         <HistoryRatesDataTable data={rates} />
       </section>
     </div>
